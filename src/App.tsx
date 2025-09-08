@@ -4,6 +4,7 @@ import { useNavigation } from './hooks/useNavigation'; // Импорт каст�
 import Navbar from './components/Navbar/Navbar'; // Импорт компонента Navbar из соответствующего файла
 import Sidebar from './components/Sidebar/Sidebar'; // Импорт компонента Sidebar из соответствующего файла
 import CustomContent from './components/MainContent/MainContent'; // Импорт компонента CustomContent из соответствующего файла
+import WebSocketExample from './components/WebSocketExample/WebSocketExample.tsx';
 
 const App: React.FC = () => { // Объявление функционального React-компонента App с типизацией React.FC
                               // Использование кастомного хука для управления выбранным пунктом меню
@@ -22,6 +23,7 @@ const App: React.FC = () => { // Объявление функционально
       </Layout>
     </Layout>
   );
+    <WebSocketExample />
 };
 
 export default App; // Экспорт главного компонента App для использования в index.tsx и других местах
