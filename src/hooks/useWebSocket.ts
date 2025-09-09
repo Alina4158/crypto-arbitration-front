@@ -33,7 +33,7 @@ export const useWebSocket = (
         connected: false,
         connecting: false,
         error: null,
-        reconnectAttempts: 0
+        reconnectAttempts: 5
     });
 
     // Ref для хранения экземпляра WebSocket сервиса
