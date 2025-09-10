@@ -24,7 +24,8 @@ import {
   FireOutlined
 } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
-import { useWebSocket, useArbitrageData } from '../../hooks/useWebSocket';
+import { useWebSocket } from '../../hooks/useWebSocket';
+import { useArbitrageData } from '../../hooks/useArbitrageData';
 import type { ArbitrageData } from '../../types';
 import { formatPrice, formatPercent, getProfitColor, getProfitStatus } from '../../utils/formatters';
 

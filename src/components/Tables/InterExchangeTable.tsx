@@ -1,5 +1,5 @@
 // src/components/pages/Tables/InterExchangeTable.tsx
-import React, { useEffect, useMemo } from 'react';
+import React, {useEffect, useMemo} from 'react';
 import {
     Table,
     Tag,
@@ -8,7 +8,6 @@ import {
     Typography,
     Card,
     Alert,
-    Statistic,
     Row,
     Col,
     Progress,
@@ -20,21 +19,34 @@ import {
     StarOutlined,
     WifiOutlined,
     DisconnectOutlined,
-    SyncOutlined,
     FireOutlined
 } from '@ant-design/icons';
-import type { ColumnsType } from 'antd/es/table';
-import { useWebSocket, useArbitrageData } from '../../hooks/useWebSocket';
+import type {ColumnsType} from 'antd/es/table';
+import {useWebSocket} from '../../hooks/useWebSocket';
+import {useArbitrageData} from '../../hooks/useArbitrageData';
 import type {ArbitrageData} from '../../types';
-import { formatPrice, formatPercent, getProfitColor, getProfitStatus } from '../../utils/formatters';
+import {formatPrice, formatPercent, getProfitColor, getProfitStatus} from '../../utils/formatters';
 import {WEBSOCKET_CONFIG} from "../../utils/constants.ts";
 
-const { Title, Text } = Typography;
+const {Title, Text} = Typography;
 
 
 const InterExchangeTable: React.FC = () => {
-    const { connected, connecting, connect, error: connectionError, reconnectAttempts } = useWebSocket(WEBSOCKET_CONFIG.DEFAULT_URL);
-    const { data, loading, error: subscriptionError, subscribe, unsubscribe, clearData } = useArbitrageData('in-exchange');
+    const {
+        connected,
+        connecting,
+        connect,
+        error: connectionError,
+        reconnectAttempts
+    } = useWebSocket(WEBSOCKET_CONFIG.DEFAULT_URL);
+    const {
+        data,
+        loading,
+        error: subscriptionError,
+        subscribe,
+        unsubscribe,
+        clearData
+    } = useArbitrageData('in-exchange');
 
     // Подключение при монтировании компонента
     useEffect(() => {
@@ -72,32 +84,8 @@ const InterExchangeTable: React.FC = () => {
 
     // Обработанные данные для таблицы
     const tableData: ArbitrageData[] = useMemo(() => {
-        return data
-            .filter(item => !item.fromExchange || !item.toExchange || item.fromExchange === item.toExchange) // Внутрибиржевые операции
-            .map((item) => ({
-                ...item,
-                key: item.id,
-                exchange: item.fromExchange || item.toExchange || 'Unknown',
-            }))
-            .sort((a, b) => (b.netProfit || 0) - (a.netProfit || 0)); // Сортируем по профиту
+        return data.sort((a, b) => (b.netProfit || 0) - (a.netProfit || 0)); // Сортируем по профиту
     }, [data]);
-
-    const statistics = useMemo(() => {
-        if (tableData.length === 0) return null;
-
-        const maxProfit = Math.max(...tableData.map(item => item.netProfit));
-        const avgProfit = tableData.reduce((sum, item) => sum + item.netProfit, 0) / tableData.length;
-        const highProfitCount = tableData.filter(item => item.netProfit > 0.05).length;
-
-        // Группировка по биржам
-        const exchangeGroups = tableData.reduce((acc, item) => {
-            const exchange = item.exchange || 'Unknown';
-            acc[exchange] = (acc[exchange] || 0) + 1;
-            return acc;
-        }, {} as Record<string, number>);
-
-        return { maxProfit, avgProfit, highProfitCount, exchangeGroups };
-    }, [tableData]);
 
     const columns: ColumnsType<ArbitrageData> = [
         {
@@ -107,7 +95,7 @@ const InterExchangeTable: React.FC = () => {
             render: (_, __, index) => {
                 if (index < 5) {
                     return (
-                        <Tag icon={<StarOutlined />} color="gold">
+                        <Tag icon={<StarOutlined/>} color="gold">
                             #{index + 1}
                         </Tag>
                     );
@@ -121,25 +109,30 @@ const InterExchangeTable: React.FC = () => {
             key: 'pairName',
             width: 120,
             render: (pairName: string) => (
-                <Text strong style={{ fontFamily: 'monospace', fontSize: '14px' }}>
+                <Text strong style={{fontFamily: 'monospace', fontSize: '14px'}}>
                     {pairName}
                 </Text>
             ),
             sorter: (a, b) => a.pairName.localeCompare(b.pairName),
         },
         {
-            title: 'Биржа',
-            dataIndex: 'exchange',
-            key: 'exchange',
+            title: 'Исходная биржа',
+            dataIndex: 'fromExchange',
+            key: 'fromExchange',
             width: 120,
             render: (exchange: string) => (
                 <Tag color="blue">{exchange}</Tag>
             ),
-            filters: statistics ? Object.keys(statistics.exchangeGroups).map(exchange => ({
-                text: `${exchange} (${statistics.exchangeGroups[exchange]})`,
-                value: exchange,
-            })) : [],
-            onFilter: (value, record) => record.exchange === value,
+            onFilter: (value, record) => record.fromExchange === value,
+        }, {
+            title: 'Целевая биржа',
+            dataIndex: 'toExchange',
+            key: 'toExchange',
+            width: 120,
+            render: (exchange: string) => (
+                <Tag color="blue">{exchange}</Tag>
+            ),
+            onFilter: (value, record) => record.fromExchange === value,
         },
         {
             title: 'Цена покупки',
@@ -147,7 +140,7 @@ const InterExchangeTable: React.FC = () => {
             key: 'buyPrice',
             width: 150,
             render: (price: number) => (
-                <Text style={{ color: '#52c41a', fontWeight: 'bold' }}>
+                <Text style={{color: '#52c41a', fontWeight: 'bold'}}>
                     ${formatPrice(price)}
                 </Text>
             ),
@@ -159,7 +152,7 @@ const InterExchangeTable: React.FC = () => {
             key: 'sellPrice',
             width: 150,
             render: (price: number) => (
-                <Text style={{ color: '#f5222d', fontWeight: 'bold' }}>
+                <Text style={{color: '#f5222d', fontWeight: 'bold'}}>
                     {price ? `$${formatPrice(price)}` : 'N/A'}
                 </Text>
             ),
@@ -188,10 +181,10 @@ const InterExchangeTable: React.FC = () => {
                 return (
                     <Space direction="vertical" size="small">
                         <Space size="small">
-                            <Tag color={profitColor} icon={record.netProfit > 0.1 ? <FireOutlined /> : undefined}>
+                            <Tag color={profitColor} icon={record.netProfit > 0.1 ? <FireOutlined/> : undefined}>
                                 {formatPercent(record.netProfit)}
                             </Tag>
-                            <Text type="secondary" style={{ fontSize: '12px' }}>
+                            <Text type="secondary" style={{fontSize: '12px'}}>
                                 {profitStatus}
                             </Text>
                         </Space>
@@ -205,7 +198,7 @@ const InterExchangeTable: React.FC = () => {
                             showInfo={false}
                         />
                         {record.totalFees && record.totalFees > 0 && (
-                            <Text type="secondary" style={{ fontSize: '11px' }}>
+                            <Text type="secondary" style={{fontSize: '11px'}}>
                                 Комиссии: ${formatPrice(record.totalFees)}
                             </Text>
                         )}
@@ -224,7 +217,7 @@ const InterExchangeTable: React.FC = () => {
                         <Button
                             type="primary"
                             size="small"
-                            icon={<LinkOutlined />}
+                            icon={<LinkOutlined/>}
                             onClick={() => window.open(record.buyLink, '_blank')}
                             block
                         >
@@ -236,7 +229,7 @@ const InterExchangeTable: React.FC = () => {
                             {record.withdrawLink && (
                                 <Button
                                     size="small"
-                                    icon={<LinkOutlined />}
+                                    icon={<LinkOutlined/>}
                                     onClick={() => window.open(record.withdrawLink, '_blank')}
                                 >
                                     Вывод
@@ -245,7 +238,7 @@ const InterExchangeTable: React.FC = () => {
                             {record.depositLink && (
                                 <Button
                                     size="small"
-                                    icon={<LinkOutlined />}
+                                    icon={<LinkOutlined/>}
                                     onClick={() => window.open(record.depositLink, '_blank')}
                                 >
                                     Депозит
@@ -269,60 +262,21 @@ const InterExchangeTable: React.FC = () => {
     return (
         <div>
             <Card>
-                <div style={{ marginBottom: 24 }}>
-                    <Title level={2} style={{ color: '#1890ff', marginBottom: 8 }}>
+                <div style={{marginBottom: 24}}>
+                    <Title level={2} style={{color: '#1890ff', marginBottom: 8}}>
                         Внутрибиржевой Арбитраж
                     </Title>
                     <Text type="secondary">
                         Арбитражные возможности внутри отдельных криптовалютных бирж
                     </Text>
                 </div>
-
-                {/* Статистика */}
-                {statistics && (
-                    <Row gutter={16} style={{ marginBottom: 24 }}>
-                        <Col span={6}>
-                            <Statistic
-                                title="Всего возможностей"
-                                value={tableData.length}
-                                prefix={<SyncOutlined />}
-                            />
-                        </Col>
-                        <Col span={6}>
-                            <Statistic
-                                title="Максимальный профит"
-                                value={statistics.maxProfit}
-                                formatter={(value) => formatPercent(Number(value))}
-                                valueStyle={{ color: '#52c41a' }}
-                                prefix={<FireOutlined />}
-                            />
-                        </Col>
-                        <Col span={6}>
-                            <Statistic
-                                title="Средний профит"
-                                value={statistics.avgProfit}
-                                formatter={(value) => formatPercent(Number(value))}
-                                valueStyle={{ color: '#1890ff' }}
-                            />
-                        </Col>
-                        <Col span={6}>
-                            <Statistic
-                                title="Прибыльные (>5%)"
-                                value={statistics.highProfitCount}
-                                suffix={`/ ${tableData.length}`}
-                                valueStyle={{ color: '#722ed1' }}
-                            />
-                        </Col>
-                    </Row>
-                )}
-
                 {/* Статус соединения */}
-                <Row gutter={16} style={{ marginBottom: 16 }}>
+                <Row gutter={16} style={{marginBottom: 16}}>
                     <Col span={12}>
                         <Alert
                             message={
                                 <Space>
-                                    {connected ? <WifiOutlined /> : <DisconnectOutlined />}
+                                    {connected ? <WifiOutlined/> : <DisconnectOutlined/>}
                                     {connecting ? "Подключение..." : connected ? "Онлайн" : "Оффлайн"}
                                 </Space>
                             }
@@ -340,7 +294,7 @@ const InterExchangeTable: React.FC = () => {
                                     <Button
                                         size="small"
                                         type="primary"
-                                        icon={<ReloadOutlined />}
+                                        icon={<ReloadOutlined/>}
                                         onClick={handleReconnect}
                                     >
                                         Переподключить
@@ -361,21 +315,6 @@ const InterExchangeTable: React.FC = () => {
                         )}
                     </Col>
                 </Row>
-
-                {/* Распределение по биржам */}
-                {statistics && Object.keys(statistics.exchangeGroups).length > 0 && (
-                    <Card size="small" style={{ marginBottom: 16 }}>
-                        <Title level={5}>Распределение по биржам:</Title>
-                        <Space wrap>
-                            {Object.entries(statistics.exchangeGroups).map(([exchange, count]) => (
-                                <Tag key={exchange} color="blue">
-                                    {exchange}: {count}
-                                </Tag>
-                            ))}
-                        </Space>
-                    </Card>
-                )}
-
                 <Table
                     columns={columns}
                     dataSource={tableData}
@@ -389,7 +328,7 @@ const InterExchangeTable: React.FC = () => {
                     }}
                     size="middle"
                     bordered
-                    scroll={{ x: 1200 }}
+                    scroll={{x: 1200}}
                     rowClassName={(record, index) => {
                         if (record.netProfit > 0.15) return 'excellent-profit';
                         if (record.netProfit > 0.1) return 'high-profit';

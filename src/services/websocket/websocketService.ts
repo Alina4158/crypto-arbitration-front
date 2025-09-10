@@ -1,6 +1,6 @@
 // src/services/websocket/websocketService.ts
-import SockJS from 'sockjs-client';
-import { Stomp, Client } from '@stomp/stompjs';
+import SockJS from "sockjs-client";
+import { Client } from '@stomp/stompjs';
 import type { WebSocketEvent } from '../../types';
 
 export type EventCallback = (events: WebSocketEvent[]) => void;
@@ -23,44 +23,21 @@ class WebSocketService {
 
         this.connectionPromise = new Promise((resolve, reject) => {
             try {
-                // // Создаем SockJS соединение
-                const socket = new SockJS(url);
-
-                // console.log('🌐 Создание SockJS соединения к:', url);
-                //
-                // // Добавляем обработчики событий SockJS для отладки
-                // socket.onopen = (event) => {
-                //     console.log('✅ SockJS соединение открыто:', event);
-                // };
-                //
-                // socket.onclose = (event) => {
-                //     console.log('❌ SockJS соединение закрыто:', event);
-                //     console.log('Код закрытия:', event.code);
-                //     console.log('Причина:', event.reason);
-                // };
-                //
-                // socket.onerror = (error) => {
-                //     console.error('❌ Ошибка SockJS:', error);
-                // };
-
-                this.stompClient = Stomp.over(socket);
-
                 // Создание STOMP клиента
                 this.stompClient = new Client({
                     // Функция для создания WebSocket соединения
-                    webSocketFactory: () => new SockJS("http://localhost:8080/ws"),
-
-                    // // Настройки heartbeat
-                    // heartbeatIncoming: this.config.heartbeatIncoming,
-                    // heartbeatOutgoing: this.config.heartbeatOutgoing,
-                    //
-                    // // Автоматическое переподключение
-                    // reconnectDelay: this.config.reconnectDelay,
+                    webSocketFactory: () => new SockJS(url),
 
                     // Обработчики событий STOMP
                     onConnect: (frame) => {
                         console.log('🎯 STOMP подключение установлено:', frame);
-                        // this.onConnect(frame);
+                        this.connected = true;
+                        this.reconnectAttempts = 0;
+                        this.connectionPromise = null;
+
+                        // Восстанавливаем подписки после переподключения
+                        this.restoreSubscriptions();
+                        resolve();
                     },
 
                     onDisconnect: (frame) => {
@@ -75,14 +52,19 @@ class WebSocketService {
 
                     onWebSocketClose: (event) => {
                         console.log('🔌 WebSocket закрыт:', event);
-                        // this.isConnected = false;
+                        this.connected = false;
+                        this.connectionPromise = null;
+                        this.handleReconnect();
                     },
 
                     onWebSocketError: (error) => {
                         console.error('❌ WebSocket ошибка:', error);
-                        // if (this.onErrorCallback) {
-                        //     this.onErrorCallback(error);
-                        // }
+                        this.connected = false;
+                        this.connectionPromise = null;
+
+                        // Попытка переподключения
+                        this.handleReconnect();
+                        reject(new Error(`WebSocket connection failed: ${error}`));
                     },
 
                     // Включаем отладочные логи
@@ -91,48 +73,7 @@ class WebSocketService {
                     }
                 });
 
-                // // Создаем STOMP клиент
-                // this.stompClient = Stomp.over(socket);
-                //
-                // // Настройка логирования STOMP
-                // this.stompClient.debug = (str: string) => {
-                //     console.log('STOMP: ' + str);
-                // };
-                //
-                // // Подключаемся
-                // this.stompClient.connect(
-                //     {}, // headers
-                //     (frame) => {
-                //         console.log('WebSocket Connected: ' + frame);
-                //         this.connected = true;
-                //         this.reconnectAttempts = 0;
-                //         this.connectionPromise = null;
-                //
-                //         // Восстанавливаем подписки после переподключения
-                //         this.restoreSubscriptions();
-                //
-                //         resolve();
-                //     },
-                //     (error) => {
-                //         console.error('WebSocket Connection error:', error);
-                //         this.connected = false;
-                //         this.connectionPromise = null;
-                //
-                //         // Попытка переподключения
-                //         this.handleReconnect();
-                //
-                //         reject(new Error(`WebSocket connection failed: ${error}`));
-                //     }
-                // );
-                //
-                // // Обработка отключения
-                // socket.onclose = () => {
-                //     console.log('WebSocket connection closed');
-                //     this.connected = false;
-                //     this.connectionPromise = null;
-                //     this.handleReconnect();
-                // };
-                this.stompClient.activate()
+                this.stompClient.activate();
 
             } catch (error) {
                 console.error('Error creating WebSocket connection:', error);
@@ -250,11 +191,11 @@ class WebSocketService {
 
     // Методы для управления таблицами арбитража
     subscribeToInExchangeArbitrage(callback: EventCallback): (() => void) | null {
-        return this.subscribe('/app/in-exchange/arbitrage/links/all', callback);
+        return this.subscribe('/topic/in-exchange/arbitrage/links/all', callback);
     }
 
     subscribeToOutExchangeArbitrage(callback: EventCallback): (() => void) | null {
-        return this.subscribe('/app/out-exchange/arbitrage/links/all', callback);
+        return this.subscribe('/topic/out-exchange/arbitrage/links/all', callback);
     }
 
     getConnectionStatus(): { connected: boolean; reconnectAttempts: number } {
