@@ -1,17 +1,4 @@
-// Типы данных для таблиц
-export interface InterExchangeData {
-  key: string;
-  currency: string;
-  rate: number;
-  change: string;
-}
-
-export interface IntraExchangeData {
-  key: string;
-  symbol: string;
-  price: number;
-  volume: string;
-}
+export * from './arbitrage';
 
 // Типы для навигации
 export interface MenuItem {

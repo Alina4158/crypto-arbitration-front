@@ -1,7 +1,7 @@
 import React from 'react';
 import { Layout } from 'antd';
-import type {MenuKey} from '../../types';
-import { InterExchangeTable, IntraExchangeTable } from './Tables';
+import type { MenuKey } from '../../types';
+import { InterExchangeTable, IntraExchangeTable } from '../Tables';
 
 const { Content } = Layout;
 
