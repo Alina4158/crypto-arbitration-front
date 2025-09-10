@@ -77,7 +77,7 @@ export const useWebSocket = (
             console.log('❌ WebSocket соединение потеряно');
         });
 
-        // Коллбек для обработки ошибок
+       /* // Коллбек для обработки ошибок
         wsService.oneError((error: any) => {
             setConnectionStatus(prev => ({
                 ...prev,
@@ -86,7 +86,7 @@ export const useWebSocket = (
                 error: error.message || 'Ошибка WebSocket соединения'
             }));
             console.error('❌ Ошибка WebSocket:', error);
-        });
+        });*/
 
         // Автоматическое подключение при монтировании компонента
         if (autoConnect) {

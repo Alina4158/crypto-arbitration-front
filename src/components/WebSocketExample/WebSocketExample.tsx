@@ -6,7 +6,7 @@ const { Text, Title } = Typography;
 
 // Конфигурация WebSocket соединения
 const WS_CONFIG = {
-    BROKER_URL: 'http://192.168.1.45:8080/health', // Адрес для соединения с сокетом
+    BROKER_URL: 'http://192.168.1.45:8080/ws', // Адрес для соединения с сокетом
     SUBSCRIBE_PATH: '/app/out-exchange/arbitrage/links/all',        // Путь для получения данных
 };
 

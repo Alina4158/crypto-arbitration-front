@@ -59,13 +59,13 @@ const WebSocketTest: React.FC = () => {
             setIsConnecting(false);
         });
 
-        wsService.oneError((error: any) => {
+    /*    wsService.oneError((error: any) => {
             console.log('🎉 Коллбек ошибки сработал!', error);
             setError(error.message || 'Ошибка WebSocket соединения');
             setIsConnected(false);
             setIsConnecting(false);
         });
-
+*/
         // Обновляем информацию о соединении каждую секунду
         const infoInterval = setInterval(() => {
             if (wsService) {
@@ -150,7 +150,7 @@ const WebSocketTest: React.FC = () => {
                         <Input
                             value={brokerURL}
                             onChange={(e) => setBrokerURL(e.target.value)}
-                            placeholder="http://192.168.1.45:8080/health"
+                            placeholder="http://192.168.1.45:8080/ws"
                             disabled={isConnected || isConnecting}
                         />
                     </div>

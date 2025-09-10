@@ -6,7 +6,7 @@ import { useWebSocket } from '../../../hooks/useWebSocket';
 
 // Конфигурация WebSocket для межбиржевых данных
 const WS_CONFIG = {
-  BROKER_URL: 'http://192.168.1.45:8080/health',     // Замените на ваш адрес
+  BROKER_URL: 'http://192.168.1.45:8080/ws',     // Замените на ваш адрес
   SUBSCRIBE_PATH: '/app/out-exchange/arbitrage/links/all',    // Замените на ваш путь
 };
 

@@ -1,30 +1,32 @@
-import { Client } from '@stomp/stompjs';
+// Импортируем webstomp-client для работы по STOMP поверх WebSocket/SockJS
+import webstomp, { Client, Frame, type Message } from 'webstomp-client';
+// Импортируем SockJS как транспорт
 import SockJS from 'sockjs-client';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Типы данных для WebSocket сообщений
 export interface WebSocketMessage {
-    type: string;
-    data: any;
-    timestamp: number;
+    type: string;       // Тип сообщения
+    data: any;          // Данные сообщения
+    timestamp: number;  // Время получения
 }
 
 // Конфигурация для WebSocket соединения
 interface WebSocketConfig {
-    brokerURL: string;
-    subscribePath: string;
-    reconnectDelay?: number;
-    heartbeatIncoming?: number;
-    heartbeatOutgoing?: number;
-    debug?: boolean;
+    brokerURL: string;       // URL STOMP-брокера (обычно через SockJS)
+    subscribePath: string;   // Путь для подписки
+    reconnectDelay?: number; // Задержка перед переподключением
+    heartbeatIncoming?: number; // Интервал heartbeat входящий
+    heartbeatOutgoing?: number; // Интервал heartbeat исходящий
+    debug?: boolean;          // Включение логов
 }
 
 export class WebSocketService {
-    private client: Client;
-    private config: WebSocketConfig;
-    private isConnected: boolean = false;
-    private reconnectAttempts: number = 0;
-    private maxReconnectAttempts: number = 5;
+    private client: Client | null = null;   // STOMP клиент
+    private config: WebSocketConfig;        // Конфигурация подключения
+    private isConnected: boolean = false;   // Флаг состояния соединения
+    private reconnectAttempts: number = 0;  // Количество попыток переподключения
+    private maxReconnectAttempts: number = 5; // Максимум переподключений
 
     // Коллбеки для обработки событий
     private onMessageCallback?: (message: any) => void;
@@ -33,6 +35,7 @@ export class WebSocketService {
     private onErrorCallback?: (error: any) => void;
 
     constructor(config: WebSocketConfig) {
+        // Объединяем переданную конфигурацию с настройками по умолчанию
         this.config = {
             reconnectDelay: 5000,
             heartbeatIncoming: 4000,
@@ -41,144 +44,111 @@ export class WebSocketService {
             ...config
         };
 
-        console.log('🔧 Создание WebSocket клиента с конфигурацией:', this.config);
-
-        const socket = new SockJS(this.config.brokerURL)
-        // Создание STOMP клиента
-        this.client = new Client({
-            // Функция для создания WebSocket соединения
-            webSocketFactory: () => {
-                console.log('🌐 Создание SockJS соединения к:', this.config.brokerURL);
-
-                // Добавляем обработчики событий SockJS для отладки
-                socket.onopen = (event) => {
-                    console.log('✅ SockJS соединение открыто:', event);
-                };
-
-                socket.onclose = (event) => {
-                    console.log('❌ SockJS соединение закрыто:', event);
-                    console.log('Код закрытия:', event.code);
-                    console.log('Причина:', event.reason);
-                };
-
-                socket.onerror = (error) => {
-                    console.error('❌ Ошибка SockJS:', error);
-                };
-
-                return socket;
-            },
-
-            // Настройки heartbeat
-            heartbeatIncoming: this.config.heartbeatIncoming,
-            heartbeatOutgoing: this.config.heartbeatOutgoing,
-
-            // Автоматическое переподключение
-            reconnectDelay: this.config.reconnectDelay,
-
-            // Обработчики событий STOMP
-            onConnect: (frame) => {
-                console.log('🎯 STOMP подключение установлено:', frame);
-                this.onConnect(frame);
-            },
-
-            onDisconnect: (frame) => {
-                console.log('🔌 STOMP отключение:', frame);
-                this.onDisconnect(frame);
-            },
-
-            onStompError: (frame) => {
-                console.error('❌ STOMP ошибка:', frame);
-                this.onError(frame);
-            },
-
-            onWebSocketClose: (event) => {
-                console.log('🔌 WebSocket закрыт:', event);
-                this.isConnected = false;
-            },
-
-            onWebSocketError: (error) => {
-                console.error('❌ WebSocket ошибка:', error);
-                if (this.onErrorCallback) {
-                    this.onErrorCallback(error);
-                }
-            },
-
-            // Включаем отладочные логи
-            debug: this.config.debug ? (str) => {
-                console.log('🐛 STOMP Debug:', str);
-            } : undefined,
-        });
+        console.log('🔧 Конфигурация WebSocket клиента:', this.config);
     }
 
-    // Метод для подключения к WebSocket серверу
+    // Метод подключения
     connect(): void {
-        if (this.client.connected) {
+        // Если уже подключены — выходим
+        if (this.isConnected) {
             console.log('⚠️ WebSocket уже подключен');
-            return;
-        }
-
-        if (this.client.active) {
-            console.log('⚠️ WebSocket уже активен, ожидание подключения...');
             return;
         }
 
         console.log('🚀 Подключение к WebSocket серверу:', this.config.brokerURL);
 
-        try {
-            this.client.activate();
-        } catch (error) {
-            console.error('❌ Ошибка при активации клиента:', error);
-            if (this.onErrorCallback) {
-                this.onErrorCallback(error);
+        // Создаем новый SockJS-сокет
+        const socket = new SockJS(this.config.brokerURL);
+
+        // Оборачиваем его в STOMP клиент
+        this.client = webstomp.over(socket, {
+            // Настройки heartbeat
+            heartbeat: {
+                incoming: this.config.heartbeatIncoming || 0,
+                outgoing: this.config.heartbeatOutgoing || 0
             }
+        });
+
+// Логи дебага можно повесить отдельно, если нужно
+        if (this.config.debug) {
+            (this.client as any).debug = (msg: string) => {
+                console.log('🐛 STOMP Debug:', msg);
+            };
         }
+
+        // Устанавливаем обработчики событий SockJS
+        socket.onopen = (event) => {
+            console.log('✅ SockJS соединение открыто:', event);
+        };
+
+        socket.onclose = (event) => {
+            console.log('❌ SockJS соединение закрыто:', event);
+            this.isConnected = false;
+            this.handleReconnect(); // Пробуем переподключиться
+        };
+
+        socket.onerror = (error) => {
+            console.error('❌ Ошибка SockJS:', error);
+            if (this.onErrorCallback) this.onErrorCallback(error);
+        };
+
+        (this.client as any).connect(
+            {}, // заголовки
+            (frame?: Frame) => {
+                console.log('🎯 STOMP подключение установлено:', frame);
+                this.onConnect(frame);
+            },
+            (error?: Frame | string) => {
+                console.error('❌ STOMP ошибка подключения:', error);
+                this.onError(error);
+            }
+        );
     }
 
-    // Метод для отключения от WebSocket сервера
+    // Метод отключения
     disconnect(): void {
         console.log('🛑 Отключение от WebSocket сервера...');
-        this.client.deactivate();
+        if (this.client && this.isConnected) {
+            this.client.disconnect(() => {
+                console.log('🔌 Соединение закрыто вручную');
+                this.isConnected = false;
+                if (this.onDisconnectCallback) this.onDisconnectCallback();
+            });
+        }
     }
 
     // Обработчик успешного подключения
     private onConnect(frame?: any): void {
         console.log('✅ STOMP соединение установлено успешно');
-        console.log('Фрейм подключения:', frame);
-
+        console.log('Frame подключения:', frame);
         this.isConnected = true;
         this.reconnectAttempts = 0;
 
-        // Подписываемся на получение данных
+        // Подписываемся на заданный путь
         try {
             console.log('📡 Подписка на путь:', this.config.subscribePath);
 
-            const subscription = this.client.subscribe(
-                this.config.subscribePath,
-                (message) => {
-                    console.log('📨 Получено сообщение (raw):', message);
+            this.client?.subscribe(this.config.subscribePath, (message: Message) => {
+                console.log('📨 Получено сообщение (raw):', message);
 
-                    try {
-                        const parsedMessage = JSON.parse(message.body);
-                        console.log('📨 Распарсенное сообщение:', parsedMessage);
+                try {
+                    const parsedMessage = JSON.parse(message.body);
+                    console.log('📨 Распарсенное сообщение:', parsedMessage);
 
-                        // Вызываем коллбек если он установлен
-                        if (this.onMessageCallback) {
-                            this.onMessageCallback(parsedMessage);
-                        }
-                    } catch (parseError) {
-                        console.error('❌ Ошибка парсинга сообщения:', parseError);
-                        console.log('Тело сообщения:', message.body);
+                    if (this.onMessageCallback) {
+                        this.onMessageCallback(parsedMessage);
+                    }
+                } catch (parseError) {
+                    console.error('❌ Ошибка парсинга сообщения:', parseError);
+                    console.log('Тело сообщения:', message.body);
 
-                        // Если не JSON, отправляем как есть
-                        if (this.onMessageCallback) {
-                            this.onMessageCallback({ raw: message.body });
-                        }
+                    if (this.onMessageCallback) {
+                        this.onMessageCallback({ raw: message.body });
                     }
                 }
-            );
+            });
 
-            console.log('✅ Подписка создана:', subscription);
-
+            console.log('✅ Подписка создана');
         } catch (subscribeError) {
             console.error('❌ Ошибка при создании подписки:', subscribeError);
             if (this.onErrorCallback) {
@@ -186,37 +156,16 @@ export class WebSocketService {
             }
         }
 
-        // Вызываем коллбек подключения если он установлен
+        // Вызываем коллбек при успешном подключении
         if (this.onConnectCallback) {
             console.log('🎉 Вызов коллбека подключения');
             this.onConnectCallback();
         }
     }
 
-    // Обработчик отключения
-    private onDisconnect(frame?: any): void {
-        console.log('❌ STOMP соединение разорвано');
-        console.log('Фрейм отключения:', frame);
-
-        this.isConnected = false;
-
-        // Вызываем коллбек отключения если он установлен
-        if (this.onDisconnectCallback) {
-            console.log('📞 Вызов коллбека отключения');
-            this.onDisconnectCallback();
-        }
-
-        // Логика переподключения
-        this.handleReconnect();
-    }
-
     // Обработчик ошибок
     private onError(error: any): void {
         console.error('❌ STOMP ошибка:', error);
-        console.error('Детали ошибки:', error.headers);
-        console.error('Тело ошибки:', error.body);
-
-        // Вызываем коллбек ошибки если он установлен
         if (this.onErrorCallback) {
             console.log('🚨 Вызов коллбека ошибки');
             this.onErrorCallback(error);
@@ -230,7 +179,7 @@ export class WebSocketService {
             console.log(`🔄 Попытка переподключения ${this.reconnectAttempts}/${this.maxReconnectAttempts}`);
 
             setTimeout(() => {
-                if (!this.isConnected && !this.client.connected) {
+                if (!this.isConnected) {
                     console.log('🔄 Выполняем переподключение...');
                     this.connect();
                 }
@@ -243,25 +192,18 @@ export class WebSocketService {
         }
     }
 
-    // Отправка сообщения на сервер
+    // Отправка сообщения
     sendMessage(destination: string, message: any): void {
-        if (this.client.connected) {
+        if (this.client && this.isConnected) {
             console.log('📤 Отправка сообщения:', { destination, message });
             try {
-                this.client.publish({
-                    destination: destination,
-                    body: JSON.stringify(message)
-                });
+                this.client.send(destination, JSON.stringify(message), {});
                 console.log('✅ Сообщение отправлено успешно');
             } catch (error) {
                 console.error('❌ Ошибка отправки сообщения:', error);
             }
         } else {
             console.warn('⚠️ WebSocket не подключен. Сообщение не отправлено.');
-            console.log('Статус клиента:', {
-                connected: this.client.connected,
-                active: this.client.active
-            });
         }
     }
 
@@ -281,20 +223,19 @@ export class WebSocketService {
         this.onDisconnectCallback = callback;
     }
 
-    oneError(callback: (error: any) => void): void {
+    onErrorCallbackSet(callback: (error: any) => void): void {
         console.log('📝 Установка коллбека ошибок');
         this.onErrorCallback = callback;
     }
 
     // Геттеры
     get connected(): boolean {
-        return this.client.connected;
+        return this.isConnected;
     }
 
     get connectionInfo() {
         return {
-            connected: this.client.connected,
-            active: this.client.active,
+            connected: this.isConnected,
             reconnectAttempts: this.reconnectAttempts,
             brokerURL: this.config.brokerURL,
             subscribePath: this.config.subscribePath
