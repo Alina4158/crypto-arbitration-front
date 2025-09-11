@@ -1,6 +1,6 @@
 // src/services/websocket/websocketService.ts
 import SockJS from "sockjs-client";
-import { Client } from '@stomp/stompjs';
+import {Client, type StompSubscription} from '@stomp/stompjs';
 import type { WebSocketEvent } from '../../types';
 
 export type EventCallback = (events: WebSocketEvent[]) => void;
@@ -9,7 +9,7 @@ class WebSocketService {
     private stompClient: Client | null = null;
     private connected: boolean = false;
     private subscriptions: Map<string, EventCallback> = new Map();
-    private activeSubscriptions: Map<string, any> = new Map();
+    private activeSubscriptions: Map<string, StompSubscription> = new Map();
     private reconnectAttempts: number = 0;
     private readonly maxReconnectAttempts: number = 5;
     private readonly reconnectInterval: number = 5000;
@@ -123,7 +123,7 @@ class WebSocketService {
         } : null;
     }
 
-    private subscribeInternal(destination: string, callback: EventCallback): any | null {
+    private subscribeInternal(destination: string, callback: EventCallback): StompSubscription | null {
         if (!this.stompClient || !this.connected) {
             return null;
         }
@@ -170,7 +170,7 @@ class WebSocketService {
     disconnect(): void {
         if (this.stompClient) {
             // Отписываемся от всех активных подписок
-            this.activeSubscriptions.forEach((subscription, destination) => {
+            this.activeSubscriptions.forEach((subscription, _) => {
                 subscription.unsubscribe();
             });
 

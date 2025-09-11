@@ -3,7 +3,7 @@
 /**
  * Форматирует цену в соответствии с локалью
  */
-export const formatPrice = (price: number, currency: string = 'USD'): string => {
+export const formatPrice = (price: number, _: string = 'USD'): string => {
     return new Intl.NumberFormat('ru-RU', {
         minimumFractionDigits: 2,
         maximumFractionDigits: 6,

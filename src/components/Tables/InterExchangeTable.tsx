@@ -91,7 +91,7 @@ const InterExchangeTable: React.FC = () => {
         {
             title: 'Рейтинг',
             key: 'ranking',
-            width: 80,
+            width: 50,
             render: (_, __, index) => {
                 if (index < 5) {
                     return (
@@ -120,8 +120,32 @@ const InterExchangeTable: React.FC = () => {
             dataIndex: 'fromExchange',
             key: 'fromExchange',
             width: 120,
-            render: (exchange: string) => (
-                <Tag color="blue">{exchange}</Tag>
+            render: (_, data) => (
+                <Button
+                    type="text" // прозрачная, без рамки
+                    block // 100% ширины
+                    href={data.withdrawLink}
+                    target="_blank"
+                    icon={
+                        <img
+                            src={data.fromExchangeImgLink}
+                            alt="icon"
+                            style={{
+                                width: 20,
+                                height: 20,
+                                objectFit: "contain",
+                            }}
+                        />
+                    }
+                    style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        justifyContent: "flex-start", // чтобы иконка слева, а не по центру
+                    }}
+                >
+                    {data.fromExchange}
+                </Button>
             ),
             onFilter: (value, record) => record.fromExchange === value,
         }, {
@@ -129,10 +153,71 @@ const InterExchangeTable: React.FC = () => {
             dataIndex: 'toExchange',
             key: 'toExchange',
             width: 120,
-            render: (exchange: string) => (
-                <Tag color="blue">{exchange}</Tag>
+            render: (_, data) => (
+                <Button
+                    type="text" // прозрачная, без рамки
+                    block // 100% ширины
+                    href={data.depositLink}
+                    target="_blank"
+                    icon={
+                        <img
+                            src={data.toExchangeImgLink}
+                            alt="icon"
+                            style={{
+                                width: 20,
+                                height: 20,
+                                objectFit: "contain",
+                            }}
+                        />
+                    }
+                    style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        justifyContent: "flex-start", // чтобы иконка слева, а не по центру
+                    }}
+                >
+                    {data.toExchange}
+                </Button>
             ),
-            onFilter: (value, record) => record.fromExchange === value,
+            onFilter: (value, record) => record.toExchange === value,
+        },
+        {
+            title: 'Профит',
+            key: 'profit',
+            width: 180,
+            render: (record: ArbitrageData) => {
+                const profitStatus = getProfitStatus(record.netProfit);
+                const profitColor = getProfitColor(record.netProfit);
+
+                return (
+                    <Space direction="vertical" size="small">
+                        <Space size="small">
+                            <Tag color={profitColor} icon={record.netProfit > 0.1 ? <FireOutlined/> : undefined}>
+                                {formatPercent(record.netProfit)}
+                            </Tag>
+                            {/*<Text type="secondary" style={{fontSize: '12px'}}>*/}
+                            {/*    {profitStatus}*/}
+                            {/*</Text>*/}
+                        </Space>
+                        {/*<Progress*/}
+                        {/*    percent={Math.min(record.netProfit * 200, 100)}*/}
+                        {/*    size="small"*/}
+                        {/*    strokeColor={*/}
+                        {/*        record.netProfit > 0.1 ? '#52c41a' :*/}
+                        {/*            record.netProfit > 0.05 ? '#1890ff' : '#faad14'*/}
+                        {/*    }*/}
+                        {/*    showInfo={false}*/}
+                        {/*/>*/}
+                        {/*{record.totalFees && record.totalFees > 0 && (*/}
+                        {/*    <Text type="secondary" style={{fontSize: '11px'}}>*/}
+                        {/*        Комиссии: ${formatPrice(record.totalFees)}*/}
+                        {/*    </Text>*/}
+                        {/*)}*/}
+                    </Space>
+                );
+            },
+            sorter: (a, b) => a.netProfit - b.netProfit,
         },
         {
             title: 'Цена покупки',
@@ -170,85 +255,48 @@ const InterExchangeTable: React.FC = () => {
             ),
             sorter: (a, b) => a.spread - b.spread,
         },
-        {
-            title: 'Профит',
-            key: 'profit',
-            width: 180,
-            render: (record: ArbitrageData) => {
-                const profitStatus = getProfitStatus(record.netProfit);
-                const profitColor = getProfitColor(record.netProfit);
-
-                return (
-                    <Space direction="vertical" size="small">
-                        <Space size="small">
-                            <Tag color={profitColor} icon={record.netProfit > 0.1 ? <FireOutlined/> : undefined}>
-                                {formatPercent(record.netProfit)}
-                            </Tag>
-                            <Text type="secondary" style={{fontSize: '12px'}}>
-                                {profitStatus}
-                            </Text>
-                        </Space>
-                        <Progress
-                            percent={Math.min(record.netProfit * 200, 100)}
-                            size="small"
-                            strokeColor={
-                                record.netProfit > 0.1 ? '#52c41a' :
-                                    record.netProfit > 0.05 ? '#1890ff' : '#faad14'
-                            }
-                            showInfo={false}
-                        />
-                        {record.totalFees && record.totalFees > 0 && (
-                            <Text type="secondary" style={{fontSize: '11px'}}>
-                                Комиссии: ${formatPrice(record.totalFees)}
-                            </Text>
-                        )}
-                    </Space>
-                );
-            },
-            sorter: (a, b) => a.netProfit - b.netProfit,
-        },
-        {
-            title: 'Действия',
-            key: 'actions',
-            width: 150,
-            render: (record: ArbitrageData) => (
-                <Space direction="vertical" size="small">
-                    {record.buyLink && (
-                        <Button
-                            type="primary"
-                            size="small"
-                            icon={<LinkOutlined/>}
-                            onClick={() => window.open(record.buyLink, '_blank')}
-                            block
-                        >
-                            Торговать
-                        </Button>
-                    )}
-                    {(record.withdrawLink || record.depositLink) && (
-                        <Space size="small">
-                            {record.withdrawLink && (
-                                <Button
-                                    size="small"
-                                    icon={<LinkOutlined/>}
-                                    onClick={() => window.open(record.withdrawLink, '_blank')}
-                                >
-                                    Вывод
-                                </Button>
-                            )}
-                            {record.depositLink && (
-                                <Button
-                                    size="small"
-                                    icon={<LinkOutlined/>}
-                                    onClick={() => window.open(record.depositLink, '_blank')}
-                                >
-                                    Депозит
-                                </Button>
-                            )}
-                        </Space>
-                    )}
-                </Space>
-            ),
-        },
+        // {
+        //     title: 'Действия',
+        //     key: 'actions',
+        //     width: 150,
+        //     render: (record: ArbitrageData) => (
+        //         <Space direction="vertical" size="small">
+        //             {record.buyLink && (
+        //                 <Button
+        //                     type="primary"
+        //                     size="small"
+        //                     icon={<LinkOutlined/>}
+        //                     onClick={() => window.open(record.buyLink, '_blank')}
+        //                     block
+        //                 >
+        //                     Торговать
+        //                 </Button>
+        //             )}
+        //             {(record.withdrawLink || record.depositLink) && (
+        //                 <Space size="small">
+        //                     {record.withdrawLink && (
+        //                         <Button
+        //                             size="small"
+        //                             icon={<LinkOutlined/>}
+        //                             onClick={() => window.open(record.withdrawLink, '_blank')}
+        //                         >
+        //                             Вывод
+        //                         </Button>
+        //                     )}
+        //                     {record.depositLink && (
+        //                         <Button
+        //                             size="small"
+        //                             icon={<LinkOutlined/>}
+        //                             onClick={() => window.open(record.depositLink, '_blank')}
+        //                         >
+        //                             Депозит
+        //                         </Button>
+        //                     )}
+        //                 </Space>
+        //             )}
+        //         </Space>
+        //     ),
+        // },
     ];
 
     const handleReconnect = async (): Promise<void> => {
@@ -262,14 +310,6 @@ const InterExchangeTable: React.FC = () => {
     return (
         <div>
             <Card>
-                <div style={{marginBottom: 24}}>
-                    <Title level={2} style={{color: '#1890ff', marginBottom: 8}}>
-                        Внутрибиржевой Арбитраж
-                    </Title>
-                    <Text type="secondary">
-                        Арбитражные возможности внутри отдельных криптовалютных бирж
-                    </Text>
-                </div>
                 {/* Статус соединения */}
                 <Row gutter={16} style={{marginBottom: 16}}>
                     <Col span={12}>
@@ -320,7 +360,7 @@ const InterExchangeTable: React.FC = () => {
                     dataSource={tableData}
                     loading={loading}
                     pagination={{
-                        pageSize: 15,
+                        pageSize: 50,
                         showSizeChanger: true,
                         showQuickJumper: true,
                         showTotal: (total, range) =>
@@ -328,7 +368,7 @@ const InterExchangeTable: React.FC = () => {
                     }}
                     size="middle"
                     bordered
-                    scroll={{x: 1200}}
+                    // scroll={{x: 1200}}
                     rowClassName={(record, index) => {
                         if (record.netProfit > 0.15) return 'excellent-profit';
                         if (record.netProfit > 0.1) return 'high-profit';
@@ -340,24 +380,24 @@ const InterExchangeTable: React.FC = () => {
 
             <style>{`
         .excellent-profit {
-          background-color: #f6ffed !important;
+          background-color: #141514 !important;
           border-left: 3px solid #52c41a;
         }
         .excellent-profit:hover {
-          background-color: #d9f7be !important;
+          background-color: #141414 !important;
         }
         .high-profit {
-          background-color: #e6f7ff !important;
+          background-color: #141414 !important;
           border-left: 3px solid #1890ff;
         }
         .high-profit:hover {
-          background-color: #bae7ff !important;
+          background-color: #141414 !important;
         }
         .top-opportunity {
-          background-color: #fff7e6 !important;
+          background-color: #141414 !important;
         }
         .top-opportunity:hover {
-          background-color: #ffd591 !important;
+          background-color: #141414 !important;
         }
       `}</style>
         </div>

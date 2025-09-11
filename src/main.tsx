@@ -1,12 +1,21 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import './index.css'
-import App from './App.tsx'
-import "antd/dist/reset.css";
+// src/main.tsx
+import React from "react";
+import ReactDOM from "react-dom/client";
+import App from "./App";
+import { ConfigProvider, theme } from "antd";
+import "antd/dist/reset.css"; // обязательно, чтобы убрать старые стили
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
-
+ReactDOM.createRoot(document.getElementById("root")!).render(
+    <React.StrictMode>
+        <ConfigProvider
+            theme={{
+                algorithm: theme.darkAlgorithm, // включаем темную тему
+                token: {
+                    colorPrimary: "#1677ff", // можно переопределить основной цвет
+                },
+            }}
+        >
+            <App />
+        </ConfigProvider>
+    </React.StrictMode>
+);

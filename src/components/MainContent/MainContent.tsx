@@ -37,12 +37,13 @@ const CustomContent: React.FC<ContentProps> = ({ selectedKey }) => {
   return (
     <Content
       style={{
-        padding: 24,
+        padding: 7,
         margin: 0,
         minHeight: 'calc(100vh - 64px)', // Вычитаем высоту header
-        background: '#fff',
+        background: '#141414',
         width: '100%',
         overflow: 'auto',
+
       }}
     >
       {renderContent()}
