@@ -16,6 +16,9 @@ export interface ArbitrageData {
     toExchangeImgLink?: string;
     withdrawLink?: string;
     depositLink?: string;
+
+    // внутреннее поле для анимации AG Grid
+    _updateTick?: number;
 }
 
 export interface WebSocketEvent {

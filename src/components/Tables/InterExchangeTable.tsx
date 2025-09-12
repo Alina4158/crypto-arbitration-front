@@ -1,406 +1,248 @@
 // src/components/pages/Tables/InterExchangeTable.tsx
-import React, {useEffect, useMemo} from 'react';
+import React, { useEffect, useMemo, useCallback, useState } from 'react';
 import {
-    Table,
     Tag,
     Button,
     Space,
-    Typography,
     Card,
     Alert,
     Row,
     Col,
-    Progress,
-    Tooltip
 } from 'antd';
 import {
-    LinkOutlined,
     ReloadOutlined,
     StarOutlined,
     WifiOutlined,
     DisconnectOutlined,
-    FireOutlined
+    FireOutlined,
 } from '@ant-design/icons';
-import type {ColumnsType} from 'antd/es/table';
-import {useWebSocket} from '../../hooks/useWebSocket';
-import {useArbitrageData} from '../../hooks/useArbitrageData';
-import type {ArbitrageData} from '../../types';
-import {formatPrice, formatPercent, getProfitColor, getProfitStatus} from '../../utils/formatters';
-import {WEBSOCKET_CONFIG} from "../../utils/constants.ts";
+import { AgGridReact } from 'ag-grid-react';
+import {
+    ColDef,
+    ModuleRegistry,
+    AllCommunityModule,
+    themeQuartz,
+    Theme,
+} from 'ag-grid-community';
 
-const {Title, Text} = Typography;
+ModuleRegistry.registerModules([AllCommunityModule]);
 
+import { useWebSocket } from '../../hooks/useWebSocket';
+import { useArbitrageData } from '../../hooks/useArbitrageData';
+import type { ArbitrageData } from '../../types';
+import { formatPrice, formatPercent, getProfitColor } from '../../utils/formatters';
+import { WEBSOCKET_CONFIG } from "../../utils/constants.ts";
 
 const InterExchangeTable: React.FC = () => {
-    const {
-        connected,
-        connecting,
-        connect,
-        error: connectionError,
-        reconnectAttempts
-    } = useWebSocket(WEBSOCKET_CONFIG.DEFAULT_URL);
-    const {
-        data,
-        loading,
-        error: subscriptionError,
-        subscribe,
-        unsubscribe,
-        clearData
-    } = useArbitrageData('in-exchange');
+    const { connected, connecting, connect, error: connectionError, reconnectAttempts } = useWebSocket(WEBSOCKET_CONFIG.DEFAULT_URL);
+    const { data, loading, error: subscriptionError, subscribe, unsubscribe, clearData } = useArbitrageData('in-exchange');
 
-    // Подключение при монтировании компонента
+    // --- Подключение при монтировании ---
     useEffect(() => {
-        const initializeConnection = async () => {
-            try {
-                if (!connected && !connecting) {
-                    await connect();
-                }
-            } catch (error) {
-                console.error('Failed to connect:', error);
-            }
-        };
-
-        initializeConnection();
-
-        // Cleanup при размонтировании
-        return () => {
-            unsubscribe();
-        };
+        if (!connected && !connecting) {
+            connect();
+        }
+        return () => unsubscribe();
     }, []);
 
-    // Подписка на данные при установке соединения
+    // --- Подписка на данные ---
     useEffect(() => {
         if (connected) {
             const unsubscribeFn = subscribe();
-            return () => {
-                if (unsubscribeFn) {
-                    unsubscribeFn();
-                }
-            };
+            return () => unsubscribeFn?.();
         } else {
             clearData();
         }
     }, [connected]);
 
-    // Обработанные данные для таблицы
-    const tableData: ArbitrageData[] = useMemo(() => {
-        return data.sort((a, b) => (b.netProfit || 0) - (a.netProfit || 0)); // Сортируем по профиту
-    }, [data]);
+    const ExchangeCellRenderer = (props: any) => {
+        const { data, colDef } = props;
+        const isFromExchange = colDef.field === 'fromExchange';
+        const exchangeName = isFromExchange ? data.fromExchange : data.toExchange;
+        const imageLink = isFromExchange ? data.fromExchangeImgLink : data.toExchangeImgLink;
+        const link = isFromExchange ? data.withdrawLink : data.depositLink;
 
-    const columns: ColumnsType<ArbitrageData> = [
-        {
-            title: 'Рейтинг',
-            key: 'ranking',
-            width: 50,
-            render: (_, __, index) => {
-                if (index < 5) {
-                    return (
-                        <Tag icon={<StarOutlined/>} color="gold">
-                            #{index + 1}
-                        </Tag>
-                    );
-                }
-                return <Text type="secondary">#{index + 1}</Text>;
-            },
-        },
-        {
-            title: 'Тикер',
-            dataIndex: 'pairName',
-            key: 'pairName',
-            width: 120,
-            render: (pairName: string) => (
-                <Text strong style={{fontFamily: 'monospace', fontSize: '14px'}}>
-                    {pairName}
-                </Text>
-            ),
-            sorter: (a, b) => a.pairName.localeCompare(b.pairName),
-        },
-        {
-            title: 'Исходная биржа',
-            dataIndex: 'fromExchange',
-            key: 'fromExchange',
-            width: 120,
-            render: (_, data) => (
-                <Button
-                    type="text" // прозрачная, без рамки
-                    block // 100% ширины
-                    href={data.withdrawLink}
-                    target="_blank"
-                    icon={
-                        <img
-                            src={data.fromExchangeImgLink}
-                            alt="icon"
-                            style={{
-                                width: 20,
-                                height: 20,
-                                objectFit: "contain",
-                            }}
-                        />
-                    }
+        return (
+            <a
+                href={link}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    width: '100%',
+                    textDecoration: 'none',
+                    color: 'inherit',
+                    cursor: 'pointer'
+                }}
+            >
+                <img
+                    src={imageLink}
+                    alt="exchange icon"
                     style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 8,
-                        justifyContent: "flex-start", // чтобы иконка слева, а не по центру
-                    }}
-                >
-                    {data.fromExchange}
-                </Button>
-            ),
-            onFilter: (value, record) => record.fromExchange === value,
-        }, {
-            title: 'Целевая биржа',
-            dataIndex: 'toExchange',
-            key: 'toExchange',
-            width: 120,
-            render: (_, data) => (
-                <Button
-                    type="text" // прозрачная, без рамки
-                    block // 100% ширины
-                    href={data.depositLink}
-                    target="_blank"
-                    icon={
-                        <img
-                            src={data.toExchangeImgLink}
-                            alt="icon"
-                            style={{
-                                width: 20,
-                                height: 20,
-                                objectFit: "contain",
-                            }}
-                        />
-                    }
-                    style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 8,
-                        justifyContent: "flex-start", // чтобы иконка слева, а не по центру
-                    }}
-                >
-                    {data.toExchange}
-                </Button>
-            ),
-            onFilter: (value, record) => record.toExchange === value,
-        },
-        {
-            title: 'Профит',
-            key: 'profit',
-            width: 180,
-            render: (record: ArbitrageData) => {
-                const profitStatus = getProfitStatus(record.netProfit);
-                const profitColor = getProfitColor(record.netProfit);
-
-                return (
-                    <Space direction="vertical" size="small">
-                        <Space size="small">
-                            <Tag color={profitColor} icon={record.netProfit > 0.1 ? <FireOutlined/> : undefined}>
-                                {formatPercent(record.netProfit)}
-                            </Tag>
-                            {/*<Text type="secondary" style={{fontSize: '12px'}}>*/}
-                            {/*    {profitStatus}*/}
-                            {/*</Text>*/}
-                        </Space>
-                        {/*<Progress*/}
-                        {/*    percent={Math.min(record.netProfit * 200, 100)}*/}
-                        {/*    size="small"*/}
-                        {/*    strokeColor={*/}
-                        {/*        record.netProfit > 0.1 ? '#52c41a' :*/}
-                        {/*            record.netProfit > 0.05 ? '#1890ff' : '#faad14'*/}
-                        {/*    }*/}
-                        {/*    showInfo={false}*/}
-                        {/*/>*/}
-                        {/*{record.totalFees && record.totalFees > 0 && (*/}
-                        {/*    <Text type="secondary" style={{fontSize: '11px'}}>*/}
-                        {/*        Комиссии: ${formatPrice(record.totalFees)}*/}
-                        {/*    </Text>*/}
-                        {/*)}*/}
-                    </Space>
-                );
-            },
-            sorter: (a, b) => a.netProfit - b.netProfit,
-        },
-        {
-            title: 'Цена покупки',
-            dataIndex: 'buyPrice',
-            key: 'buyPrice',
-            width: 150,
-            render: (price: number) => (
-                <Text style={{color: '#52c41a', fontWeight: 'bold'}}>
-                    ${formatPrice(price)}
-                </Text>
-            ),
-            sorter: (a, b) => a.buyPrice - b.buyPrice,
-        },
-        {
-            title: 'Цена продажи',
-            dataIndex: 'sellPrice',
-            key: 'sellPrice',
-            width: 150,
-            render: (price: number) => (
-                <Text style={{color: '#f5222d', fontWeight: 'bold'}}>
-                    {price ? `$${formatPrice(price)}` : 'N/A'}
-                </Text>
-            ),
-            sorter: (a, b) => (a.sellPrice || 0) - (b.sellPrice || 0),
-        },
-        {
-            title: 'Спред',
-            dataIndex: 'spread',
-            key: 'spread',
-            width: 120,
-            render: (spread: number) => (
-                <Tooltip title={`Спред: $${formatPrice(spread)}`}>
-                    <Tag color="cyan">${formatPrice(spread)}</Tag>
-                </Tooltip>
-            ),
-            sorter: (a, b) => a.spread - b.spread,
-        },
-        // {
-        //     title: 'Действия',
-        //     key: 'actions',
-        //     width: 150,
-        //     render: (record: ArbitrageData) => (
-        //         <Space direction="vertical" size="small">
-        //             {record.buyLink && (
-        //                 <Button
-        //                     type="primary"
-        //                     size="small"
-        //                     icon={<LinkOutlined/>}
-        //                     onClick={() => window.open(record.buyLink, '_blank')}
-        //                     block
-        //                 >
-        //                     Торговать
-        //                 </Button>
-        //             )}
-        //             {(record.withdrawLink || record.depositLink) && (
-        //                 <Space size="small">
-        //                     {record.withdrawLink && (
-        //                         <Button
-        //                             size="small"
-        //                             icon={<LinkOutlined/>}
-        //                             onClick={() => window.open(record.withdrawLink, '_blank')}
-        //                         >
-        //                             Вывод
-        //                         </Button>
-        //                     )}
-        //                     {record.depositLink && (
-        //                         <Button
-        //                             size="small"
-        //                             icon={<LinkOutlined/>}
-        //                             onClick={() => window.open(record.depositLink, '_blank')}
-        //                         >
-        //                             Депозит
-        //                         </Button>
-        //                     )}
-        //                 </Space>
-        //             )}
-        //         </Space>
-        //     ),
-        // },
-    ];
-
-    const handleReconnect = async (): Promise<void> => {
-        try {
-            await connect();
-        } catch (error) {
-            console.error('Failed to reconnect:', error);
-        }
-    };
-
-    return (
-        <div>
-            <Card>
-                {/* Статус соединения */}
-                <Row gutter={16} style={{marginBottom: 16}}>
-                    <Col span={12}>
-                        <Alert
-                            message={
-                                <Space>
-                                    {connected ? <WifiOutlined/> : <DisconnectOutlined/>}
-                                    {connecting ? "Подключение..." : connected ? "Онлайн" : "Оффлайн"}
-                                </Space>
-                            }
-                            description={
-                                connected
-                                    ? "Получение данных в реальном времени"
-                                    : connecting
-                                        ? "Устанавливается соединение с сервером..."
-                                        : `Нет соединения. Попытка: ${reconnectAttempts}/5`
-                            }
-                            type={connecting ? "info" : connected ? "success" : "warning"}
-                            showIcon={false}
-                            action={
-                                !connected && !connecting && (
-                                    <Button
-                                        size="small"
-                                        type="primary"
-                                        icon={<ReloadOutlined/>}
-                                        onClick={handleReconnect}
-                                    >
-                                        Переподключить
-                                    </Button>
-                                )
-                            }
-                        />
-                    </Col>
-                    <Col span={12}>
-                        {(connectionError || subscriptionError) && (
-                            <Alert
-                                message="Ошибка"
-                                description={connectionError?.message || subscriptionError?.message}
-                                type="error"
-                                showIcon
-                                closable
-                            />
-                        )}
-                    </Col>
-                </Row>
-                <Table
-                    columns={columns}
-                    dataSource={tableData}
-                    loading={loading}
-                    pagination={{
-                        pageSize: 50,
-                        showSizeChanger: true,
-                        showQuickJumper: true,
-                        showTotal: (total, range) =>
-                            `${range[0]}-${range[1]} из ${total} возможностей`,
-                    }}
-                    size="middle"
-                    bordered
-                    // scroll={{x: 1200}}
-                    rowClassName={(record, index) => {
-                        if (record.netProfit > 0.15) return 'excellent-profit';
-                        if (record.netProfit > 0.1) return 'high-profit';
-                        if (index < 5) return 'top-opportunity';
-                        return '';
+                        width: 20,
+                        height: 20,
+                        objectFit: "contain",
                     }}
                 />
-            </Card>
+                <span>{exchangeName}</span>
+            </a>
+        );
+    };
 
-            <style>{`
-        .excellent-profit {
-          background-color: #141514 !important;
-          border-left: 3px solid #52c41a;
-        }
-        .excellent-profit:hover {
-          background-color: #141414 !important;
-        }
-        .high-profit {
-          background-color: #141414 !important;
-          border-left: 3px solid #1890ff;
-        }
-        .high-profit:hover {
-          background-color: #141414 !important;
-        }
-        .top-opportunity {
-          background-color: #141414 !important;
-        }
-        .top-opportunity:hover {
-          background-color: #141414 !important;
-        }
-      `}</style>
-        </div>
+    // --- Колонки ---
+    const columnDefs: ColDef[] = useMemo(() => [
+        {
+            headerName: 'Рейтинг',
+            field: 'ranking',
+            width: 50,
+            sortable: false,
+            pinned: 'left',
+            cellRenderer: (props) => {
+                const index = props.node.rowIndex;
+                return index < 5
+                    ? <Tag icon={<StarOutlined />} color="gold" size="small">#{index + 1}</Tag>
+                    : <span style={{ color: '#8c8c8c' }}>#{index + 1}</span>;
+            },
+        },
+        {
+            headerName: 'Тикер',
+            field: 'pairName',
+            width: 120,
+            sortable: true,
+            filter: 'agTextColumnFilter',
+            cellRenderer: (props) => <span style={{ fontFamily: 'monospace', fontWeight: 'bold' }}>{props.value}</span>,
+        },
+        {
+            headerName: 'Исходная биржа',
+            field: 'fromExchange',
+            width: 150,
+            sortable: true,
+            filter: 'agSetColumnFilter',
+            cellRenderer: ExchangeCellRenderer,
+        },
+        {
+            headerName: 'Целевая биржа',
+            field: 'toExchange',
+            width: 150,
+            sortable: true,
+            filter: 'agSetColumnFilter',
+            cellRenderer: ExchangeCellRenderer,
+        },
+        {
+            headerName: 'Профит',
+            field: 'netProfit',
+            width: 120,
+            sortable: true,
+            sort: 'desc',
+            filter: 'agNumberColumnFilter',
+            cellRenderer: (props) => {
+                const color = getProfitColor(props.data.netProfit);
+                return <Tag color={color} icon={props.data.netProfit > 0.1 ? <FireOutlined /> : undefined}>{formatPercent(props.data.netProfit)}</Tag>;
+            },
+        },
+        {
+            headerName: 'Цена покупки',
+            field: 'buyPrice',
+            width: 140,
+            sortable: true,
+            filter: 'agNumberColumnFilter',
+            cellRenderer: (props) => <span style={{ color: '#52c41a', fontWeight: 'bold' }}>${formatPrice(props.value)}</span>,
+        },
+        {
+            headerName: 'Цена продажи',
+            field: 'sellPrice',
+            width: 140,
+            sortable: true,
+            filter: 'agNumberColumnFilter',
+            cellRenderer: (props) => <span style={{ color: '#f5222d', fontWeight: 'bold' }}>${formatPrice(props.value)}</span>,
+        },
+        {
+            headerName: 'Спред',
+            field: 'spread',
+            width: 100,
+            sortable: true,
+            filter: 'agNumberColumnFilter',
+            cellRenderer: (props) => <Tag color="cyan">${formatPrice(props.value)}</Tag>,
+        },
+    ], []);
+
+    const defaultColDef = useMemo<ColDef>(() => ({
+        resizable: true,
+        sortable: true,
+        filter: true,
+    }), []);
+
+    // --- Обновляем rowData через useState ---
+    const [rowData, setRowData] = useState<ArbitrageData[]>([]);
+    useEffect(() => {
+        // создаём новые объекты для каждой строки
+        const newData = data.map(item => ({ ...item }));
+        setRowData(newData);
+    }, [data]);
+
+    // --- Анимация и getRowId ---
+    const getRowId = useCallback((params) => params.data.id, []);
+
+    const myTheme = themeQuartz
+        .withParams({
+            accentColor: "#087AD1",
+            backgroundColor: "#141514",
+            borderColor: "#2E2E2E",
+            borderRadius: 3,
+            browserColorScheme: "dark",
+            cellHorizontalPaddingScale: 0.6014285714,
+            cellTextColor: "#DBDBDB",
+            chromeBackgroundColor: {
+                ref: "backgroundColor"
+            },
+            columnBorder: false,
+            // fontFamily: {
+            //     googleFont: "Inter"
+            // },
+            fontSize: 13,
+            foregroundColor: "#BFBFBF",
+            headerBackgroundColor: "#141514",
+            headerFontFamily: "inherit",
+            headerFontSize: 13,
+            headerFontWeight: 500,
+            headerTextColor: "#BFBFBF",
+            iconSize: 14,
+            rowBorder: true,
+            rowVerticalPaddingScale: 1,
+            sidePanelBorder: false,
+            spacing: 4,
+            wrapperBorder: false,
+            wrapperBorderRadius: 0
+        });
+
+    return (
+        <Card>
+            <Row gutter={16} style={{ marginBottom: 16 }}>
+                <Col span={12}>
+                    <Alert
+                        message={<Space>{connected ? <WifiOutlined /> : <DisconnectOutlined />}{connecting ? 'Подключение...' : connected ? 'Онлайн' : 'Оффлайн'}</Space>}
+                        description={connected ? "Получение данных в реальном времени" : connecting ? "Устанавливается соединение..." : `Нет соединения. Попытка: ${reconnectAttempts}/5`}
+                        type={connecting ? "info" : connected ? "success" : "warning"}
+                        showIcon={false}
+                    />
+                </Col>
+            </Row>
+
+            <div style={{ height: '600px', width: '100%' }}>
+                <AgGridReact<ArbitrageData>
+                    columnDefs={columnDefs}
+                    defaultColDef={defaultColDef}
+                    rowData={rowData}
+                    animateRows={true}
+                    getRowId={getRowId}
+                    pagination={true}
+                    paginationPageSize={50}
+                    theme={myTheme}
+                />
+            </div>
+        </Card>
     );
 };
 

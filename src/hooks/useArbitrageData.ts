@@ -1,5 +1,5 @@
 import type {ArbitrageData, SubscriptionType, WebSocketEvent} from "../types";
-import {useCallback, useRef, useState} from "react";
+import { useCallback, useRef, useState } from "react";
 import webSocketService from "../services/websocket/websocketService.ts";
 
 export interface UseArbitrageDataReturn {
@@ -11,12 +11,17 @@ export interface UseArbitrageDataReturn {
     clearData: () => void;
 }
 
+interface ArbitrageDataWithTick extends ArbitrageData {
+    _updateTick?: number;
+}
+
 // Хук для подписки на данные арбитража
 export const useArbitrageData = (subscriptionType: SubscriptionType): UseArbitrageDataReturn => {
-    const [data, setData] = useState<ArbitrageData[]>([]);
+    const [data, setData] = useState<ArbitrageDataWithTick[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<Error | null>(null);
     const unsubscribeRef = useRef<(() => void) | null>(null);
+    const tickRef = useRef<number>(0);
 
     const handleWebSocketEvents = useCallback((events: WebSocketEvent[]): void => {
         setLoading(false);
@@ -27,38 +32,38 @@ export const useArbitrageData = (subscriptionType: SubscriptionType): UseArbitra
             return;
         }
 
+        tickRef.current += 1; // уникальный "тикт" для обновлений
+
         events.forEach(event => {
             const { type, data: eventData } = event;
 
             setData(prevData => {
                 switch (type) {
                     case 'INSERT': {
-                        // Проверяем, не существует ли уже такая запись
                         const exists = prevData.find(item => item.id === eventData.id);
-                        if (exists) {
-                            console.log('Item already exists, skipping insert:', eventData.id);
-                            return prevData;
-                        }
-                        console.log('Inserting new item:', eventData.id);
-                        return [...prevData, eventData as ArbitrageData];
+                        if (exists) return prevData;
+
+                        const newItem: ArbitrageDataWithTick = {
+                            ...(eventData as ArbitrageData),
+                            _updateTick: tickRef.current
+                        };
+                        return [...prevData, newItem];
                     }
 
                     case 'UPDATE': {
-                        console.log('Updating item:', eventData.id);
+                        // заменяем объект полностью, добавляем _updateTick
                         return prevData.map(item =>
                             item.id === eventData.id
-                                ? { ...item, ...(eventData as ArbitrageData) }
+                                ? { ...(item as ArbitrageDataWithTick), ...(eventData as ArbitrageData), _updateTick: tickRef.current }
                                 : item
                         );
                     }
 
                     case 'DELETE': {
-                        console.log('Deleting item:', eventData.id);
                         return prevData.filter(item => item.id !== eventData.id);
                     }
 
                     default:
-                        console.warn('Unknown event type:', type);
                         return prevData;
                 }
             });
@@ -80,7 +85,6 @@ export const useArbitrageData = (subscriptionType: SubscriptionType): UseArbitra
                 : webSocketService.subscribeToOutExchangeArbitrage(handleWebSocketEvents);
 
             unsubscribeRef.current = unsubscribeFn;
-            console.log(`Subscribed to ${subscriptionType} arbitrage data`);
             return unsubscribeFn;
         } catch (err) {
             const error = err instanceof Error ? err : new Error('Subscription failed');
@@ -95,10 +99,9 @@ export const useArbitrageData = (subscriptionType: SubscriptionType): UseArbitra
         if (unsubscribeRef.current) {
             unsubscribeRef.current();
             unsubscribeRef.current = null;
-            console.log(`Unsubscribed from ${subscriptionType} arbitrage data`);
         }
         setLoading(true);
-    }, [subscriptionType]);
+    }, []);
 
     const clearData = useCallback((): void => {
         setData([]);
